@@ -288,6 +288,21 @@ section:nth-of-type(even) {
 
 .hero-desc {
   color: var(--color-text-sub);
+  min-height: 1.6em; /* 글자가 0개일 때도 높이 유지 → 아래 버튼이 흔들리지 않게 */
+}
+
+/* 보너스 2: 타이핑 커서 (JS가 .typing 추가) */
+.hero-desc.typing::after {
+  content: '|';
+  margin-left: 2px;
+  color: var(--color-primary);
+  animation: blink 0.8s step-end infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
 }
 
 .hero-buttons {
@@ -520,6 +535,18 @@ section:nth-of-type(even) {
   color: var(--color-success);
   font-weight: 600;
   text-align: center;
+}
+
+/* 보너스 3: 전송 실패 시 JS가 .fail 추가 */
+.form-success.fail {
+  color: var(--color-error);
+}
+
+/* 전송 중 버튼 비활성화 */
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
 }
 
 /* =========================================================

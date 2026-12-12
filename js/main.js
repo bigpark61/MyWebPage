@@ -104,7 +104,15 @@ scrollTopBtn.addEventListener('click', () => {
 // c + d. 스크롤 위치에 따라 버튼 표시 / 네비 배경 변경
 const handleScroll = () => {
   const { scrollY } = window;
-  scrollTopBtn.classList.toggle('show', scrollY > SCROLL_TOP_THRESHOLD);
+
+  // 스크롤 탑 버튼: add / remove 를 명시적으로 사용
+  if (scrollY > SCROLL_TOP_THRESHOLD) {
+    scrollTopBtn.classList.add('show');
+  } else {
+    scrollTopBtn.classList.remove('show');
+  }
+
+  // 네비게이션 배경: toggle(클래스, 조건) — 조건이 true면 추가, false면 제거
   header.classList.toggle('scrolled', scrollY > NAV_SCROLL_THRESHOLD);
 };
 window.addEventListener('scroll', handleScroll);
@@ -159,10 +167,18 @@ const REQUIRED_MSG = {
   message: '메시지를 입력해 주세요.',
 };
 
+// 보너스 3: Formspree 실제 전송 — 본인 폼 주소로 교체 (README에 명시)
+const FORMSPREE_ENDPOINT = 'https://formspree.io/f/mgayadoy';
+const IS_FORMSPREE_READY = !FORMSPREE_ENDPOINT.includes('YOUR_FORM_ID');
+const submitBtn = form.querySelector('button[type="submit"]');
+const SUBMIT_LABEL = submitBtn.textContent; // 'Send'
+
 // 폼 상태
 const formState = {
   errors: { name: '', email: '', message: '' },
   successName: '', // 전송 성공 시 표시할 이름 ('' 이면 성공 메시지 숨김)
+  isSending: false, // 전송 중 여부
+  sendError: '',    // 전송 실패 문구
 };
 
 // 한 필드 검사 → 에러 문구 반환 ('' 이면 통과)
@@ -188,12 +204,36 @@ const renderFormErrors = () => {
   });
 };
 
-// 렌더: 성공 상태 → 성공 메시지
-const renderFormSuccess = () => {
-  const { successName } = formState;
-  successMsg.textContent = successName
-    ? `${successName}님, 메시지가 전송되었습니다. 감사합니다!`
-    : '';
+// 렌더: 전송 상태 → 버튼 + 성공/실패 메시지
+const renderFormStatus = () => {
+  const { successName, isSending, sendError } = formState;
+
+  submitBtn.disabled = isSending; // 전송 중 중복 클릭 방지
+  submitBtn.textContent = isSending ? '전송 중...' : SUBMIT_LABEL;
+
+  successMsg.classList.toggle('fail', Boolean(sendError));
+  if (sendError) {
+    successMsg.textContent = sendError;
+  } else if (successName) {
+    successMsg.textContent = `${successName}님, 메시지가 전송되었습니다. 감사합니다!`;
+  } else {
+    successMsg.textContent = '';
+  }
+};
+
+// Formspree로 전송 (fetch + async/await)
+const sendToFormspree = async (formData) => {
+  const response = await fetch(FORMSPREE_ENDPOINT, {
+    method: 'POST',
+    body: formData,
+    headers: { Accept: 'application/json' }, // 페이지 이동 대신 JSON 응답 받기
+  });
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    const detail = data.errors?.map(({ message }) => message).join(', ');
+    throw new Error(detail || `서버 응답 오류 (${response.status})`);
+  }
 };
 
 // input 이벤트: 에러가 떠 있는 필드는 고치는 즉시 다시 검사
@@ -205,15 +245,17 @@ form.addEventListener('input', (event) => {
     formState.errors[field] = validateField(field, value);
     renderFormErrors();
   }
-  if (formState.successName) {
+  if (formState.successName || formState.sendError) {
     formState.successName = '';
-    renderFormSuccess();
+    formState.sendError = '';
+    renderFormStatus();
   }
 });
 
-// submit 이벤트: 전체 검사 → 통과 시 성공 메시지
-form.addEventListener('submit', (event) => {
+// submit 이벤트: 전체 검사 → 통과 시 Formspree 전송 → 성공/실패 메시지
+form.addEventListener('submit', async (event) => {
   event.preventDefault(); // 페이지 새로고침(기본 제출) 막기
+  if (formState.isSending) return;
 
   FIELDS.forEach((field) => {
     formState.errors[field] = validateField(field, form.elements[field].value);
@@ -226,9 +268,31 @@ form.addEventListener('submit', (event) => {
     return;
   }
 
-  formState.successName = form.elements.name.value.trim();
-  renderFormSuccess();
-  form.reset();
+  const senderName = form.elements.name.value.trim();
+  const formData = new FormData(form); // name, email, message 자동 수집
+  formData.append('_subject', `[포트폴리오 문의] ${senderName}님의 메시지`); // 메일 제목
+
+  formState.isSending = true;
+  formState.sendError = '';
+  formState.successName = '';
+  renderFormStatus();
+
+  try {
+    if (IS_FORMSPREE_READY) {
+      await sendToFormspree(formData);
+    } else {
+      console.warn('FORMSPREE_ENDPOINT가 설정되지 않아 실제 전송 없이 성공 처리합니다.');
+    }
+    formState.successName = senderName;
+    form.reset();
+  } catch (error) {
+    formState.sendError = error instanceof TypeError
+      ? '네트워크 연결을 확인해 주세요.'
+      : `전송에 실패했습니다. (${error.message})`;
+  } finally {
+    formState.isSending = false;
+    renderFormStatus();
+  }
 });
 
 /* ---------------------------------------------------------
@@ -375,3 +439,48 @@ filterBox.addEventListener('click', (event) => {
 
 // 페이지 로드 시 1회 호출
 fetchRepos();
+
+/* ---------------------------------------------------------
+   10. 보너스 2: Hero 타이핑 효과
+       타이머 → 글자 수 상태 변경 → 보이는 글자 업데이트
+   --------------------------------------------------------- */
+const TYPING_SPEED = 80;        // 한 글자당 간격(ms)
+const TYPING_START_DELAY = 500; // 시작 전 대기(ms)
+const typingTarget = document.querySelector('.hero-desc');
+
+// 타이핑 상태
+const typingState = {
+  chars: [], // 전체 문장을 글자 단위로 나눈 배열
+  index: 0,  // 지금까지 보여 준 글자 수
+};
+
+// 렌더: 상태 → 앞에서부터 index 글자만 표시
+const renderTyping = () => {
+  const { chars, index } = typingState;
+  typingTarget.textContent = chars.slice(0, index).join('');
+};
+
+// 한 글자 늘리고, 남았으면 다음 글자 예약
+const typeNextChar = () => {
+  if (typingState.index >= typingState.chars.length) return; // 끝
+  typingState.index += 1;
+  renderTyping();
+  setTimeout(typeNextChar, TYPING_SPEED);
+};
+
+const startTyping = () => {
+  if (!typingTarget) return;
+
+  // HTML에 적힌 문장을 그대로 사용 (JS가 실패해도 문장은 보임)
+  typingState.chars = [...typingTarget.textContent.trim()];
+
+  // 움직임 줄이기 설정을 켠 사용자에게는 애니메이션 없이 전체 표시
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  typingState.index = reduceMotion ? typingState.chars.length : 0;
+
+  typingTarget.classList.add('typing'); // 깜빡이는 커서 표시
+  renderTyping();
+  if (!reduceMotion) setTimeout(typeNextChar, TYPING_START_DELAY);
+};
+
+startTyping();
