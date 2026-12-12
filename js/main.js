@@ -146,6 +146,91 @@ renderMenu();
 handleScroll(); // 새로고침 시 스크롤 위치가 중간이어도 바로 반영
 
 /* ---------------------------------------------------------
-   8. 폼 검증  →  다음 단계에서 추가
+   8. 폼 검증 (상태 → 렌더링 흐름 3)
+      입력 → 유효성 상태 변경 → 에러 메시지 표시/숨김
+   --------------------------------------------------------- */
+const form = document.querySelector('.contact-form');
+const successMsg = document.querySelector('.form-success');
+const FIELDS = ['name', 'email', 'message'];
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const REQUIRED_MSG = {
+  name: '이름을 입력해 주세요.',
+  email: '이메일을 입력해 주세요.',
+  message: '메시지를 입력해 주세요.',
+};
+
+// 폼 상태
+const formState = {
+  errors: { name: '', email: '', message: '' },
+  successName: '', // 전송 성공 시 표시할 이름 ('' 이면 성공 메시지 숨김)
+};
+
+// 한 필드 검사 → 에러 문구 반환 ('' 이면 통과)
+const validateField = (field, value) => {
+  const trimmed = value.trim();
+  if (!trimmed) return REQUIRED_MSG[field];
+  if (field === 'email' && !EMAIL_REGEX.test(trimmed)) {
+    return '올바른 이메일 형식이 아닙니다. (예: name@example.com)';
+  }
+  return '';
+};
+
+// 렌더: 에러 상태 → 필드 옆 메시지 + 빨간 테두리
+const renderFormErrors = () => {
+  Object.entries(formState.errors).forEach(([field, message]) => {
+    const input = form.elements[field];
+    const errorEl = document.querySelector(`#${field}-error`);
+    const hasError = Boolean(message);
+
+    errorEl.textContent = message;
+    input.classList.toggle('invalid', hasError);
+    input.setAttribute('aria-invalid', String(hasError));
+  });
+};
+
+// 렌더: 성공 상태 → 성공 메시지
+const renderFormSuccess = () => {
+  const { successName } = formState;
+  successMsg.textContent = successName
+    ? `${successName}님, 메시지가 전송되었습니다. 감사합니다!`
+    : '';
+};
+
+// input 이벤트: 에러가 떠 있는 필드는 고치는 즉시 다시 검사
+form.addEventListener('input', (event) => {
+  const { name: field, value } = event.target;
+  if (!FIELDS.includes(field)) return;
+
+  if (formState.errors[field]) {
+    formState.errors[field] = validateField(field, value);
+    renderFormErrors();
+  }
+  if (formState.successName) {
+    formState.successName = '';
+    renderFormSuccess();
+  }
+});
+
+// submit 이벤트: 전체 검사 → 통과 시 성공 메시지
+form.addEventListener('submit', (event) => {
+  event.preventDefault(); // 페이지 새로고침(기본 제출) 막기
+
+  FIELDS.forEach((field) => {
+    formState.errors[field] = validateField(field, form.elements[field].value);
+  });
+  renderFormErrors();
+
+  const firstError = FIELDS.find((field) => formState.errors[field]);
+  if (firstError) {
+    form.elements[firstError].focus(); // 첫 번째 오류 칸으로 커서 이동
+    return;
+  }
+
+  formState.successName = form.elements.name.value.trim();
+  renderFormSuccess();
+  form.reset();
+});
+
+/* ---------------------------------------------------------
    9. GitHub API →  다음 단계에서 추가
    --------------------------------------------------------- */
