@@ -358,6 +358,33 @@ section:nth-of-type(even) {
   margin-bottom: var(--space-lg);
 }
 
+/* 언어 필터 버튼 (JS가 생성, 선택된 버튼에 .active) */
+.filter-btn {
+  padding: var(--space-xs) var(--space-md);
+  font-size: var(--fs-sm);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background-color: var(--color-card);
+  transition: background-color var(--transition), color var(--transition),
+    border-color var(--transition);
+}
+
+.filter-btn:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.filter-btn.active {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #ffffff;
+}
+
+.status-detail {
+  font-size: var(--fs-sm);
+  color: var(--color-text-sub);
+}
+
 .projects-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));

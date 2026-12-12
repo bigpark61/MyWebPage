@@ -232,5 +232,146 @@ form.addEventListener('submit', (event) => {
 });
 
 /* ---------------------------------------------------------
-   9. GitHub API →  다음 단계에서 추가
+   9. GitHub API 연동 (상태 → 렌더링 흐름 2, 4)
+      API 호출 → 로딩/성공/에러/빈 상태 → Projects 렌더링
+      필터 클릭 → 필터 상태 → 목록 다시 렌더링 (보너스 1)
    --------------------------------------------------------- */
+const GITHUB_USER = 'bigpark61';
+const API_URL = `https://api.github.com/users/${GITHUB_USER}/repos?sort=updated&per_page=100`;
+const projectsGrid = document.querySelector('.projects-grid');
+const filterBox = document.querySelector('.project-filters');
+
+// 프로젝트 상태
+const projectState = {
+  status: 'loading', // 'loading' | 'success' | 'error' | 'empty'
+  repos: [],
+  errorMessage: '',
+  filter: 'All',
+};
+
+// innerHTML에 외부 데이터를 넣기 전 특수문자 처리 (보안)
+const escapeHTML = (text) =>
+  String(text).replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[ch]);
+
+// 저장소 객체 1개 → 카드 HTML (구조분해 할당 + 템플릿 리터럴)
+const createCard = ({ name, description, language, stargazers_count, html_url }) => `
+  <article class="card">
+    <h3 class="card-title">${escapeHTML(name)}</h3>
+    <p class="card-desc">${escapeHTML(description ?? '설명이 없습니다.')}</p>
+    <div class="card-meta">
+      <span>${escapeHTML(language ?? '기타')}</span>
+      <span>⭐ ${stargazers_count}</span>
+    </div>
+    <a href="${html_url}" class="card-link" target="_blank" rel="noopener noreferrer">저장소 보기 →</a>
+  </article>`;
+
+// 렌더: 필터 버튼 (성공 상태일 때만 표시)
+const renderFilters = () => {
+  const { status, repos, filter } = projectState;
+  if (status !== 'success') {
+    filterBox.innerHTML = '';
+    return;
+  }
+  const languages = ['All', ...new Set(repos.map(({ language }) => language ?? '기타'))];
+  filterBox.innerHTML = languages
+    .map((lang) => `
+      <button type="button" class="filter-btn ${lang === filter ? 'active' : ''}"
+              data-filter="${escapeHTML(lang)}">${escapeHTML(lang)}</button>`)
+    .join('');
+};
+
+// 렌더: 상태별 Projects 영역
+const renderProjects = () => {
+  const { status, repos, errorMessage, filter } = projectState;
+
+  if (status === 'loading') {
+    projectsGrid.innerHTML = `
+      <div class="status-msg">
+        <div class="spinner"></div>
+        <p>프로젝트를 불러오는 중...</p>
+      </div>`;
+    return;
+  }
+
+  if (status === 'error') {
+    projectsGrid.innerHTML = `
+      <div class="status-msg error">
+        <p>프로젝트를 불러올 수 없습니다.</p>
+        <p class="status-detail">${escapeHTML(errorMessage)}</p>
+        <button type="button" class="btn btn-primary retry-btn">다시 시도</button>
+      </div>`;
+    return;
+  }
+
+  if (status === 'empty') {
+    projectsGrid.innerHTML = `
+      <div class="status-msg">
+        <p>표시할 프로젝트가 없습니다.</p>
+      </div>`;
+    return;
+  }
+
+  // success: 필터 적용 후 map으로 카드 변환
+  const visibleRepos = filter === 'All'
+    ? repos
+    : repos.filter(({ language }) => (language ?? '기타') === filter);
+
+  projectsGrid.innerHTML = visibleRepos.map(createCard).join('');
+};
+
+const renderProjectSection = () => {
+  renderFilters();
+  renderProjects();
+};
+
+// API 호출: fetch + async/await + try/catch
+const fetchRepos = async () => {
+  projectState.status = 'loading';
+  renderProjectSection();
+
+  try {
+    const response = await fetch(API_URL);
+
+    // fetch는 403/404에도 에러를 던지지 않으므로 직접 확인
+    if (!response.ok) {
+      const { status } = response;
+      if (status === 403 || status === 429) {
+        throw new Error('GitHub API 요청 한도(시간당 60회)를 초과했습니다. 잠시 후 다시 시도해 주세요.');
+      }
+      if (status === 404) {
+        throw new Error(`GitHub 사용자(${GITHUB_USER})를 찾을 수 없습니다.`);
+      }
+      throw new Error(`서버 응답 오류 (${status})`);
+    }
+
+    const data = await response.json();
+    projectState.repos = data.filter(({ fork }) => !fork); // 포크한 저장소 제외
+    projectState.filter = 'All';
+    projectState.status = projectState.repos.length > 0 ? 'success' : 'empty';
+  } catch (error) {
+    projectState.errorMessage = error instanceof TypeError
+      ? '네트워크 연결을 확인해 주세요.' // 오프라인 등 요청 자체 실패
+      : error.message;
+    projectState.status = 'error';
+  }
+
+  renderProjectSection();
+};
+
+// 이벤트 위임: 다시 시도 버튼 (innerHTML로 새로 생기는 버튼)
+projectsGrid.addEventListener('click', (event) => {
+  if (event.target.closest('.retry-btn')) fetchRepos();
+});
+
+// 이벤트 위임: 언어 필터 버튼
+filterBox.addEventListener('click', (event) => {
+  const button = event.target.closest('.filter-btn');
+  if (!button) return;
+  projectState.filter = button.dataset.filter;
+  renderProjectSection();
+});
+
+// 페이지 로드 시 1회 호출
+fetchRepos();
