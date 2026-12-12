@@ -312,9 +312,9 @@ section:nth-of-type(even) {
 
 .about-img {
   width: 180px;
-  height: 180px;
-  object-fit: cover;
-  border-radius: 50%;
+  height: auto;          /* 원본 비율 유지 → 사진 전체 표시 */
+  flex-shrink: 0;
+  border-radius: 12px;   /* 사각형 + 살짝 둥근 모서리 */
   box-shadow: var(--shadow);
 }
 
@@ -616,6 +616,5 @@ section:nth-of-type(even) {
 
   .about-img {
     width: 240px;
-    height: 240px;
   }
 }
