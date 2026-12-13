@@ -95,19 +95,13 @@ React, Vue, jQuery, Bootstrap, Tailwind 등 **외부 라이브러리는 사용�
 
 |데스크톱|모바일|다크 모드|
 |---|---|---|
-|[데스크톱](https://claude.ai/chat/images/screenshots/desktop.png)|[모바일](https://claude.ai/chat/images/screenshots/mobile.png)|[다크 모드](https://claude.ai/chat/images/screenshots/dark.png)|
-
-### Projects 상태별 UI
-
-|로딩|성공|에러|빈 상태|
-|---|---|---|---|
-|[로딩](https://claude.ai/chat/images/screenshots/state-loading.png)|[성공](https://claude.ai/chat/images/screenshots/state-success.png)|[에러](https://claude.ai/chat/images/screenshots/state-error.png)|[빈 상태](https://claude.ai/chat/images/screenshots/state-empty.png)|
+|![데스크톱](images/desktop.png)|![모바일](images/mobile.png)|![다크 모드](images/dark.png)|
 
 ### 문의 폼
 
 |유효성 검사 에러|전송 성공|
 |---|---|
-|[폼 에러](https://claude.ai/chat/images/screenshots/form-error.png)|[폼 성공](https://claude.ai/chat/images/screenshots/form-success.png)|
+|![폼 에러](images/form-err.png)|![폼 성공](images/form-success.png)|
 
 ## 📁 폴더 구조
 
@@ -121,7 +115,7 @@ MyWebPage/
 │  └─ main.js          # 상태·렌더·이벤트, 폼 검증, GitHub API, 타이핑 효과
 └─ images/
    ├─ profile.jpg      # 프로필 사진
-   └─ screenshots/     # README용 스크린샷
+   └─ *.png            # README용 스크린샷
 ```
 
 ## ▶️ 로컬에서 실행하기
