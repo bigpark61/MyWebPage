@@ -97,6 +97,12 @@ React, Vue, jQuery, Bootstrap, Tailwind 등 **외부 라이브러리는 사용�
 |---|---|---|
 |![데스크톱](images/desktop.png)|![모바일](images/mobile.png)|![다크 모드](images/dark.png)|
 
+### 주요 섹션
+
+|메인 화면|About Me|Skills 및 Projects (API 성공)|문의 및 푸터|
+|---|---|---|---|
+|![메인 화면](images/profile_main.png)|![About Me](images/about_me.png)|![프로젝트 카드 목록](images/skil_projectl.png)|![문의 및 푸터](images/contact_foot.png)|
+
 ### 문의 폼
 
 |유효성 검사 에러|전송 성공|
